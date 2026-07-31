@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Futsal AR — เกมจับท่าทางการเตะบอล ม.5</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700;800&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+
+<style>
+  :root{
+    --pitch:#07231A;
+    --turf:#B8FF4D;
+    --energy:#FF7A29;
+    --alert:#FF3B4E;
+    --ice:#3DDBFF;
+    --paper:#F4FBF0;
+    --ink:#04120C;
+    --glass: rgba(4,18,12,0.62);
+    --glass-border: rgba(184,255,77,0.35);
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{
+    width:100%; height:100%; overflow:hidden;
+    background:radial-gradient(ellipse at 50% 0%, #0d3527 0%, var(--pitch) 60%, #020b07 100%);
+    font-family:'Sarabun', sans-serif;
+    color:var(--paper);
+  }
+  h1,h2,h3,.display{
+    font-family:'Kanit', sans-serif;
+  }
+  .num{
+    font-family:'Kanit', sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  button{
+    font-family:'Kanit', sans-serif;
+    cursor:pointer;
+    border:none;
+  }
+  ::selection{ background:var(--turf); color:var(--ink); }
+
+  /* pitch-line texture backdrop for menus */
+  .pitch-lines{
+    position:absolute; inset:0; pointer-events:none; opacity:0.10;
+    background-image:
+      repeating-linear-gradient(0deg, transparent 0 78px, rgba(184,255,77,0.6) 78px 79px),
+      repeating-linear-gradient(90deg, transparent 0 78px, rgba(184,255,77,0.6) 78px 79px);
+  }
+
+  /* ---------- START SCREEN ---------- */
+  #startScreen{
+    position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+    z-index:20;
+  }
+  .menu-card{
+    position:relative;
+    width:min(560px, 92vw);
+    background:var(--glass);
+    border:1px solid var(--glass-border);
+    backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);
+    clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 28px, 100% 100%, 28px 100%, 0 calc(100% - 28px));
+    padding:38px 34px 30px;
+    box-shadow:0 30px 80px rgba(0,0,0,0.55), 0 0 0 1px rgba(0,0,0,0.2);
+  }
+  .eyebrow{
+    font-size:12.5px; letter-spacing:0.22em; font-weight:600;
+    color:var(--turf); text-transform:uppercase; margin-bottom:10px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .eyebrow::before{
+    content:''; width:22px; height:2px; background:var(--turf); display:inline-block;
+  }
+  .menu-card h1{
+    font-size:clamp(28px,4.4vw,38px); font-weight:800; line-height:1.08; letter-spacing:0.01em;
+    color:var(--paper); margin-bottom:6px;
+  }
+  .menu-card h1 span{ color:var(--turf); }
+  .menu-sub{
+    color:rgba(244,251,240,0.68); font-size:14.5px; line-height:1.6; margin-bottom:24px;
+  }
+  .field{ margin-bottom:16px; }
+  .field label{
+    display:block; font-size:12.5px; font-weight:600; letter-spacing:0.06em;
+    color:rgba(184,255,77,0.85); margin-bottom:7px; text-transform:uppercase;
+  }
+  .field input[type=text], .field select{
+    width:100%; padding:12px 14px; font-size:16px; font-family:'Sarabun',sans-serif;
+    background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.16);
+    border-radius:8px; color:var(--paper); outline:none; transition:border-color .15s;
+  }
+  .field input[type=text]:focus, .field select:focus{ border-color:var(--turf); }
+  .field select{ appearance:none; }
+  .diff-row{ display:flex; gap:8px; }
+  .diff-btn{
+    flex:1; padding:10px 6px; background:rgba(255,255,255,0.05);
+    border:1px solid rgba(255,255,255,0.14); border-radius:8px;
+    color:rgba(244,251,240,0.75); font-size:13.5px; font-weight:600;
+    transition:all .15s;
+  }
+  .diff-btn.active{
+    background:rgba(184,255,77,0.14); border-color:var(--turf); color:var(--turf);
+  }
+  .start-btn{
+    width:100%; margin-top:8px; padding:15px; font-size:17px; font-weight:700;
+    letter-spacing:0.03em; border-radius:8px;
+    background:linear-gradient(135deg, var(--turf), #7fd93a);
+    color:var(--ink);
+    box-shadow:0 10px 26px rgba(184,255,77,0.28);
+    transition:transform .12s;
+  }
+  .start-btn:active{ transform:scale(0.98); }
+  .start-btn:disabled{ opacity:0.5; }
+  .cam-note{
+    margin-top:14px; font-size:12px; line-height:1.6; color:rgba(244,251,240,0.5);
+  }
+  .board-toggle{
+    margin-top:18px; padding-top:16px; border-top:1px dashed rgba(255,255,255,0.15);
+  }
+  .board-toggle h3{ font-size:13px; letter-spacing:0.06em; color:rgba(244,251,240,0.6); margin-bottom:8px; text-transform:uppercase; font-weight:600;}
+  .board-row{
+    display:flex; justify-content:space-between; font-size:14px; padding:5px 2px;
+    color:rgba(244,251,240,0.85);
+  }
+  .board-row .rank{ color:var(--energy); font-weight:700; width:22px; display:inline-block;}
+  .board-row .nm{ flex:1; }
+  .board-row .sc{ font-weight:700; color:var(--turf); font-family:'Kanit'; }
+
+  /* ---------- GAME SCREEN ---------- */
+  #gameScreen{ position:fixed; inset:0; display:none; background:#000; }
+  #gameScreen.active{ display:block; }
+  .cam-wrap{
+    position:absolute; inset:0; overflow:hidden;
+    transform:scaleX(-1); /* mirror both video and canvas identically */
+  }
+  #webcam, #overlay{
+    position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+    width:100%; height:100%; object-fit:cover;
+  }
+  #webcam{ background:#000; }
+
+  .hud{ position:absolute; inset:0; pointer-events:none; z-index:5; }
+  .hud-panel{
+    position:absolute;
+    background:var(--glass); border:1px solid var(--glass-border);
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+  }
+  .panel-score{
+    top:18px; left:18px; padding:12px 22px 12px 18px;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 16px 100%, 0 calc(100% - 16px));
+  }
+  .panel-score .lbl{ font-size:11px; letter-spacing:0.18em; color:var(--turf); font-weight:600; text-transform:uppercase;}
+  .panel-score .val{ font-size:38px; font-weight:800; line-height:1.05; color:var(--paper);}
+  .panel-score .val small{ font-size:18px; color:rgba(244,251,240,0.5); font-weight:600;}
+
+  .panel-timer{
+    top:18px; left:50%; transform:translateX(-50%);
+    padding:10px 26px; text-align:center;
+    clip-path: polygon(14px 0,calc(100% - 14px) 0,100% 100%,0 100%);
+  }
+  .panel-timer .lbl{ font-size:10.5px; letter-spacing:0.18em; color:rgba(244,251,240,0.55); font-weight:600; text-transform:uppercase;}
+  .panel-timer .val{ font-size:30px; font-weight:800; color:var(--paper); }
+  .panel-timer .val.warn{ color:var(--alert); animation:pulseWarn 1s infinite; }
+  @keyframes pulseWarn{ 0%,100%{opacity:1;} 50%{opacity:0.45;} }
+
+  .panel-stats{
+    top:18px; right:18px; padding:12px 18px 12px 22px; text-align:right;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%);
+  }
+  .panel-stats .lbl{ font-size:11px; letter-spacing:0.18em; color:var(--energy); font-weight:600; text-transform:uppercase;}
+  .panel-stats .stars{ font-size:22px; letter-spacing:3px; margin:2px 0 2px; }
+  .panel-stats .acc{ font-size:15px; font-weight:700; color:var(--paper); }
+
+  .instruction-toast{
+    position:absolute; bottom:26px; left:50%; transform:translateX(-50%);
+    background:var(--glass); border:1px solid var(--glass-border);
+    padding:10px 22px; border-radius:100px; font-size:13.5px;
+    color:rgba(244,251,240,0.85); backdrop-filter:blur(10px);
+    white-space:nowrap;
+  }
+
+  .countdown-num{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:min(30vw,220px); font-weight:800; color:var(--turf);
+    text-shadow:0 0 60px rgba(184,255,77,0.7);
+    z-index:8; pointer-events:none;
+  }
+
+  /* ---------- END SCREEN ---------- */
+  #endScreen{
+    position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:25;
+    background:radial-gradient(ellipse at 50% 0%, #0d3527 0%, var(--pitch) 60%, #020b07 100%);
+  }
+  #endScreen.active{ display:flex; }
+  .result-card{
+    width:min(520px,92vw);
+    background:var(--glass); border:1px solid var(--glass-border);
+    backdrop-filter:blur(14px);
+    clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 28px, 100% 100%, 28px 100%, 0 calc(100% - 28px));
+    padding:34px 32px 28px; text-align:center;
+  }
+  .result-card .eyebrow{ justify-content:center; }
+  .big-score{ font-size:64px; font-weight:800; color:var(--turf); line-height:1; margin:6px 0 2px;}
+  .big-stars{ font-size:34px; letter-spacing:8px; margin-bottom:10px; }
+  .stat-grid{ display:flex; gap:10px; margin:18px 0; }
+  .stat-box{
+    flex:1; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.12);
+    border-radius:8px; padding:12px 6px;
+  }
+  .stat-box .n{ font-size:22px; font-weight:800; color:var(--paper);}
+  .stat-box .l{ font-size:11px; color:rgba(244,251,240,0.55); letter-spacing:0.08em; text-transform:uppercase; margin-top:2px;}
+  .action-row{ display:flex; gap:10px; margin-top:6px;}
+  .btn-secondary{
+    flex:1; padding:13px; border-radius:8px; font-weight:700; font-size:14.5px;
+    background:rgba(255,255,255,0.08); color:var(--paper); border:1px solid rgba(255,255,255,0.18);
+  }
+  .btn-primary{
+    flex:1; padding:13px; border-radius:8px; font-weight:700; font-size:14.5px;
+    background:linear-gradient(135deg, var(--turf), #7fd93a); color:var(--ink);
+  }
+
+  .loading-line{
+    position:fixed; inset:0; z-index:40; display:none;
+    align-items:center; justify-content:center; flex-direction:column; gap:14px;
+    background:rgba(2,10,7,0.92);
+  }
+  .loading-line.active{ display:flex; }
+  .spinner{
+    width:46px; height:46px; border-radius:50%;
+    border:3px solid rgba(184,255,77,0.2); border-top-color:var(--turf);
+    animation:spin 0.9s linear infinite;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg);} }
+  .loading-line p{ font-size:14px; color:rgba(244,251,240,0.75); }
+
+  @media (max-width:640px){
+    .panel-score .val{ font-size:28px; }
+    .panel-timer .val{ font-size:22px; }
+    .panel-stats .stars{ font-size:16px; }
+    .instruction-toast{ font-size:11.5px; padding:8px 16px; bottom:14px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ START SCREEN ============ -->
+<div id="startScreen">
+  <div class="pitch-lines"></div>
+  <div class="menu-card">
+    <div class="eyebrow">Futsal AR · ม.5</div>
+    <h1>เกมจับท่าทาง<span>เตะบอล</span></h1>
+    <p class="menu-sub">ใช้ข้างเท้าด้านใน เตะลูกบอลที่ปรากฏขึ้นให้ตรงจังหวะ ระบบตรวจจับร่างกายผ่านกล้องเว็บแคมแบบเรียลไทม์ ไม่ต้องใช้เมาส์หรือคีย์บอร์ด</p>
+
+    <div class="field">
+      <label>ชื่อผู้เล่น</label>
+      <input type="text" id="playerName" placeholder="กรอกชื่อของคุณ" maxlength="20">
+    </div>
+
+    <div class="field">
+      <label>ระดับความยาก</label>
+      <div class="diff-row" id="diffRow">
+        <button type="button" class="diff-btn" data-diff="easy">ง่าย</button>
+        <button type="button" class="diff-btn active" data-diff="normal">ปานกลาง</button>
+        <button type="button" class="diff-btn" data-diff="hard">ยาก</button>
+      </div>
+    </div>
+
+    <button class="start-btn" id="startBtn">🎥 เปิดกล้อง &amp; เริ่มเกม</button>
+    <p class="cam-note">* ต้องอนุญาตให้เว็บไซต์เข้าถึงกล้อง และยืนห่างจากกล้องประมาณ 2–3 เมตร ให้เห็นร่างกายตั้งแต่เอวลงไปถึงเท้า ในที่มีแสงสว่างเพียงพอ</p>
+
+    <div class="board-toggle">
+      <h3>ลำดับผู้เข้าเล่น (40 คนล่าสุด)</h3>
+      <div id="leaderboardPreview"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ GAME SCREEN ============ -->
+<div id="gameScreen">
+  <div class="cam-wrap">
+    <video id="webcam" autoplay playsinline muted></video>
+    <canvas id="overlay"></canvas>
+  </div>
+
+  <div class="hud">
+    <div class="hud-panel panel-score">
+      <div class="lbl">คะแนน</div>
+      <div class="val num" id="scoreVal">0</div>
+    </div>
+    <div class="hud-panel panel-timer">
+      <div class="lbl">เวลาที่เหลือ</div>
+      <div class="val num" id="timerVal">60</div>
+    </div>
+    <div class="hud-panel panel-stats">
+      <div class="lbl">Stars</div>
+      <div class="stars" id="starsVal">☆☆☆</div>
+      <div class="acc num" id="accVal">0%</div>
+    </div>
+    <div class="instruction-toast" id="toast">ยืนให้เห็นเต็มตัว แล้วใช้ข้างเท้าด้านในเตะบอล!</div>
+  </div>
+
+  <div id="countdownEl" class="countdown-num" style="display:none;"></div>
+</div>
+
+<!-- ============ END SCREEN ============ -->
+<div id="endScreen">
+  <div class="result-card">
+    <div class="eyebrow">จบเกม</div>
+    <h2 style="font-size:22px;font-weight:700;margin-bottom:2px;">สรุปผลการเล่น</h2>
+    <div class="big-score num" id="finalScore">0</div>
+    <div class="big-stars" id="finalStars">☆☆☆</div>
+    <div class="stat-grid">
+      <div class="stat-box"><div class="n num" id="finalHits">0</div><div class="l">เตะถูก</div></div>
+      <div class="stat-box"><div class="n num" id="finalMiss">0</div><div class="l">พลาด</div></div>
+      <div class="stat-box"><div class="n num" id="finalAcc">0%</div><div class="l">ความแม่นยำ</div></div>
+    </div>
+    <div class="action-row">
+      <button class="btn-secondary" id="backBtn">กลับหน้าแรก</button>
+      <button class="btn-primary" id="retryBtn">เล่นอีกครั้ง</button>
+    </div>
+  </div>
+</div>
+
+<div class="loading-line" id="loadingOverlay">
+  <div class="spinner"></div>
+  <p id="loadingText">กำลังเปิดกล้องและโหลดระบบตรวจจับร่างกาย...</p>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ============================================================
+     CONFIG
+  ============================================================= */
+  const DIFFICULTY = {
+    easy:   { spawnInterval: 2400, ballLife: 2600, ballRadius: 54, maxBalls: 2 },
+    normal: { spawnInterval: 2000, ballLife: 2000, ballRadius: 46, maxBalls: 3 },
+    hard:   { spawnInterval: 1500, ballLife: 1600, ballRadius: 38, maxBalls: 3 }
+  };
+  const GAME_DURATION = 60; // seconds
+  const HIT_RADIUS_BONUS = 46; // extra forgiveness around foot point (bigger = easier to see/hit from far away)
+  const BALL_MIN_GAP = 1.9; // minimum spacing between ball centers, as a multiple of ball radius
+
+  // Google Apps Script Web App (bound to the class Google Sheet) — stores every play record
+  const GAS_URL = 'https://script.google.com/macros/s/AKfycbx07oWCjdzSPJW9TuwBSxn-w7yCt_WbRGzaQxeDzgEdU9J2GxUHqZlPxxmKLkzNJ4CDcw/exec';
+  const PLAY_ORDER_LIMIT = 40; // how many most-recent play records to display
+  const CACHE_KEY = 'futsal_ar_leaderboard_cache_v1'; // offline fallback cache only
+
+  let currentDifficulty = 'normal';
+
+  /* ============================================================
+     DOM REFS
+  ============================================================= */
+  const startScreen = document.getElementById('startScreen');
+  const gameScreen = document.getElementById('gameScreen');
+  const endScreen = document.getElementById('endScreen');
+  const video = document.getElementById('webcam');
+  const canvas = document.getElementById('overlay');
+  const ctx = canvas.getContext('2d');
+  const loadingOverlay = document.getElementById('loadingOverlay');
+  const loadingText = document.getElementById('loadingText');
+  const countdownEl = document.getElementById('countdownEl');
+
+  const scoreVal = document.getElementById('scoreVal');
+  const timerVal = document.getElementById('timerVal');
+  const starsVal = document.getElementById('starsVal');
+  const accVal = document.getElementById('accVal');
+  const toast = document.getElementById('toast');
+
+  document.getElementById('diffRow').addEventListener('click', (e)=>{
+    const btn = e.target.closest('.diff-btn');
+    if(!btn) return;
+    document.querySelectorAll('.diff-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    currentDifficulty = btn.dataset.diff;
+  });
+
+  /* ============================================================
+     PLAY-ORDER LIST (Google Sheet, synced via Apps Script Web App)
+     Every completed play is appended as a new row in the sheet.
+     doGet returns the most recent N rows with their true row order.
+     doPost appends one new play record.
+     A localStorage cache is kept only as an offline fallback for
+     the preview list — it is never treated as the source of truth.
+  ============================================================= */
+  function loadCache(){
+    try{
+      const raw = localStorage.getItem(CACHE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    }catch(e){ return []; }
+  }
+  function saveCache(list){
+    try{ localStorage.setItem(CACHE_KEY, JSON.stringify(list)); }catch(e){}
+  }
+
+  async function fetchPlayOrderList(){
+    try{
+      const res = await fetch(GAS_URL + '?action=list&limit=' + PLAY_ORDER_LIMIT, { method:'GET' });
+      const json = await res.json();
+      if(json && json.status === 'ok' && Array.isArray(json.data)){
+        saveCache(json.data);
+        return json.data;
+      }
+    }catch(err){
+      console.warn('โหลดข้อมูลจาก Google Sheet ไม่สำเร็จ แสดงข้อมูลสำรองในเครื่องแทน', err);
+    }
+    return loadCache();
+  }
+
+  async function submitPlayRecord(record){
+    try{
+      await fetch(GAS_URL, {
+        method:'POST',
+        headers:{ 'Content-Type':'text/plain;charset=utf-8' }, // avoids CORS preflight on Apps Script
+        body: JSON.stringify(record)
+      });
+      return true;
+    }catch(err){
+      console.warn('บันทึกผลการเล่นไปยัง Google Sheet ไม่สำเร็จ', err);
+      return false;
+    }
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  async function renderLeaderboardPreview(){
+    const el = document.getElementById('leaderboardPreview');
+    el.innerHTML = '<div style="font-size:13px;color:rgba(244,251,240,0.4);">กำลังโหลดข้อมูล...</div>';
+    const list = await fetchPlayOrderList();
+    if(!list || list.length === 0){
+      el.innerHTML = '<div style="font-size:13px;color:rgba(244,251,240,0.4);">ยังไม่มีข้อมูล — เป็นคนแรกเลย!</div>';
+      return;
+    }
+    el.innerHTML = list.map((r)=>`
+      <div class="board-row">
+        <span class="rank">${r.order}</span>
+        <span class="nm">${escapeHtml(r.name)}</span>
+        <span class="sc">${r.score}</span>
+      </div>`).join('');
+  }
+  renderLeaderboardPreview();
+
+  /* ============================================================
+     GAME STATE
+  ============================================================= */
+  let gameState = 'idle'; // idle | countdown | playing | ended
+  let score = 0;
+  let hits = 0;
+  let misses = 0;
+  let timeLeft = GAME_DURATION;
+  let lastSpawn = 0;
+  let balls = [];
+  let particles = [];
+  let popups = []; // floating text popups (canvas-space, counter-mirrored)
+  let lastFrameTime = 0;
+  let timerIntervalId = null;
+
+  // foot tracking state
+  const feet = {
+    left:  { x:null, y:null, ang:0, trail:[] },
+    right: { x:null, y:null, ang:0, trail:[] }
+  };
+  let waistY = null; // normalized 0..1, smoothed
+
+  /* ============================================================
+     AUDIO (WebAudio synthesized — no external files needed)
+  ============================================================= */
+  let audioCtx = null;
+  function ensureAudio(){
+    if(!audioCtx){
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+    }
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function playTone(freq, duration, type, startDelay, gainPeak){
+    if(!audioCtx) return;
+    const t0 = audioCtx.currentTime + (startDelay||0);
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.setValueAtTime(freq, t0);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(gainPeak||0.25, t0+0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0+duration);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(t0);
+    osc.stop(t0+duration+0.02);
+  }
+  function playSuccessSound(){
+    playTone(523.25, 0.14, 'triangle', 0, 0.22);
+    playTone(659.25, 0.14, 'triangle', 0.08, 0.22);
+    playTone(783.99, 0.22, 'triangle', 0.16, 0.24);
+  }
+  function playErrorSound(){
+    playTone(220, 0.18, 'sawtooth', 0, 0.18);
+    playTone(160, 0.24, 'sawtooth', 0.09, 0.18);
+  }
+
+  /* ============================================================
+     MEDIAPIPE POSE SETUP
+  ============================================================= */
+  let pose = null;
+  let camera = null;
+  let poseReady = false;
+
+  function initPose(){
+    pose = new Pose({
+      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`
+    });
+    pose.setOptions({
+      modelComplexity: 1,
+      smoothLandmarks: true,
+      enableSegmentation: false,
+      minDetectionConfidence: 0.55,
+      minTrackingConfidence: 0.5
+    });
+    pose.onResults(onPoseResults);
+  }
+
+  // BlazePose landmark indices
+  const IDX = {
+    L_HIP: 23, R_HIP: 24,
+    L_ANKLE: 27, R_ANKLE: 28,
+    L_HEEL: 29, R_HEEL: 30,
+    L_FOOT_INDEX: 31, R_FOOT_INDEX: 32
+  };
+
+  function onPoseResults(results){
+    if(!results.poseLandmarks) return;
+    const lm = results.poseLandmarks;
+
+    // waist estimate (average of hips), smoothed
+    const hipY = (lm[IDX.L_HIP].y + lm[IDX.R_HIP].y) / 2;
+    waistY = (waistY === null) ? hipY : waistY*0.85 + hipY*0.15;
+
+    updateFoot('left', lm[IDX.L_ANKLE], lm[IDX.L_HEEL], lm[IDX.L_FOOT_INDEX]);
+    updateFoot('right', lm[IDX.R_ANKLE], lm[IDX.R_HEEL], lm[IDX.R_FOOT_INDEX]);
+  }
+
+  function updateFoot(side, ankle, heel, footIdx){
+    const f = feet[side];
+    if(ankle && ankle.visibility > 0.3){
+      const nx = ankle.x, ny = ankle.y;
+      f.x = (f.x===null) ? nx : f.x*0.5 + nx*0.5;
+      f.y = (f.y===null) ? ny : f.y*0.5 + ny*0.5;
+      if(heel && footIdx){
+        f.ang = Math.atan2(footIdx.y - heel.y, footIdx.x - heel.x);
+      }
+      f.trail.push({x:f.x, y:f.y, t:performance.now()});
+      if(f.trail.length > 14) f.trail.shift();
+    }
+  }
+
+  /* ============================================================
+     CANVAS SIZE SYNC
+  ============================================================= */
+  function syncCanvasSize(){
+    const w = video.videoWidth || 1280;
+    const h = video.videoHeight || 720;
+    canvas.width = w;
+    canvas.height = h;
+  }
+
+  /* ============================================================
+     START GAME FLOW
+  ============================================================= */
+  document.getElementById('startBtn').addEventListener('click', startFlow);
+
+  async function startFlow(){
+    ensureAudio();
+    loadingOverlay.classList.add('active');
+    loadingText.textContent = 'กำลังขออนุญาตเข้าถึงกล้อง...';
+
+    try{
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width:{ideal:1280}, height:{ideal:720}, facingMode:'user' },
+        audio:false
+      });
+      video.srcObject = stream;
+      await new Promise(res=>{ video.onloadedmetadata = ()=>{ video.play(); res(); }; });
+      syncCanvasSize();
+    }catch(err){
+      loadingOverlay.classList.remove('active');
+      alert('ไม่สามารถเข้าถึงกล้องได้ กรุณาอนุญาตการใช้งานกล้อง แล้วลองอีกครั้ง\\n\\n(' + err.message + ')');
+      return;
+    }
+
+    loadingText.textContent = 'กำลังโหลดระบบตรวจจับร่างกาย (MediaPipe Pose)...';
+    if(!pose){ initPose(); }
+
+    try{
+      camera = new Camera(video, {
+        onFrame: async () => {
+          if(video.videoWidth && (canvas.width !== video.videoWidth)) syncCanvasSize();
+          await pose.send({image: video});
+        },
+        width: 1280, height: 720
+      });
+      await camera.start();
+      poseReady = true;
+    }catch(err){
+      loadingOverlay.classList.remove('active');
+      alert('โหลดระบบตรวจจับร่างกายไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่');
+      return;
+    }
+
+    loadingOverlay.classList.remove('active');
+    startScreen.style.display = 'none';
+    gameScreen.classList.add('active');
+    resetGameData();
+    runCountdown();
+  }
+
+  function resetGameData(){
+    score = 0; hits = 0; misses = 0; timeLeft = GAME_DURATION;
+    balls = []; particles = []; popups = []; lastSpawn = 0;
+    updateHud();
+  }
+
+  function runCountdown(){
+    gameState = 'countdown';
+    let n = 3;
+    countdownEl.style.display = 'flex';
+    countdownEl.textContent = n;
+    const iv = setInterval(()=>{
+      n--;
+      if(n>0){ countdownEl.textContent = n; }
+      else if(n===0){ countdownEl.textContent = 'ไป!'; }
+      else{
+        clearInterval(iv);
+        countdownEl.style.display = 'none';
+        beginPlaying();
+      }
+    }, 800);
+  }
+
+  function beginPlaying(){
+    gameState = 'playing';
+    lastFrameTime = performance.now();
+    lastSpawn = performance.now() - 500; // spawn soon after start
+    timerIntervalId = setInterval(()=>{
+      timeLeft--;
+      if(timeLeft <= 0){
+        timeLeft = 0;
+        updateHud();
+        endGame();
+      } else {
+        updateHud();
+      }
+    }, 1000);
+    requestAnimationFrame(gameLoop);
+  }
+
+  /* ============================================================
+     GAME LOOP
+  ============================================================= */
+  function gameLoop(ts){
+    if(gameState !== 'playing') return;
+    const dt = ts - lastFrameTime;
+    lastFrameTime = ts;
+
+    maybeSpawnBall(ts);
+    updateBalls(ts);
+    updateParticles(dt);
+    updatePopups(dt);
+    render(ts);
+    checkCollisions(ts);
+
+    requestAnimationFrame(gameLoop);
+  }
+
+  function maybeSpawnBall(ts){
+    const cfg = DIFFICULTY[currentDifficulty];
+    if(ts - lastSpawn < cfg.spawnInterval) return;
+    if(balls.filter(b=>b.alive).length >= cfg.maxBalls) return;
+    lastSpawn = ts;
+
+    const count = 2 + Math.floor(Math.random()*2); // 2-3 balls
+    const wy = waistY !== null ? waistY : 0.62;
+    const w = canvas.width || 1280, h = canvas.height || 720;
+
+    // existing alive balls block out space so new ones don't land on top of them
+    const placed = balls.filter(b=>b.alive).map(b=>({
+      x: b.xNorm*w, y: b.yNorm*h, r: b.r
+    }));
+
+    for(let i=0;i<count;i++){
+      let xNorm, yNorm, r, ok, attempts = 0;
+      r = cfg.ballRadius * (0.85 + Math.random()*0.3);
+      do{
+        // y range: from waist line down to near bottom (normalized), not above waist
+        yNorm = wy + Math.random() * (0.94 - wy);
+        xNorm = 0.08 + Math.random()*0.84;
+        const px = xNorm*w, py = yNorm*h;
+        ok = placed.every(p => Math.hypot(px-p.x, py-p.y) > (r+p.r) * BALL_MIN_GAP);
+        attempts++;
+      } while(!ok && attempts < 24);
+
+      const px = xNorm*w, py = yNorm*h;
+      placed.push({x:px, y:py, r});
+
+      balls.push({
+        id: Math.random().toString(36).slice(2),
+        xNorm, yNorm,
+        r,
+        spawnedAt: ts,
+        life: cfg.ballLife,
+        alive: true,
+        hit: false,
+        wobble: Math.random()*Math.PI*2,
+        driftPhase: Math.random()*Math.PI*2
+      });
+    }
+  }
+
+  function updateBalls(ts){
+    for(const b of balls){
+      if(!b.alive) continue;
+      const age = ts - b.spawnedAt;
+      if(age > b.life){
+        // timeout -> miss
+        registerMiss(b);
+      }
+    }
+    balls = balls.filter(b => b.alive || (ts - (b.deadAt||0) < 500));
+  }
+
+  function checkCollisions(ts){
+    const w = canvas.width, h = canvas.height;
+    ['left','right'].forEach(side=>{
+      const f = feet[side];
+      if(f.x === null) return;
+      // foot point in canvas pixel space (unmirrored internal space; mirroring is CSS-only)
+      const fx = f.x * w, fy = f.y * h;
+      for(const b of balls){
+        if(!b.alive || b.hit) continue;
+        const bx = b.xNorm * w, by = b.yNorm * h;
+        const dist = Math.hypot(fx-bx, fy-by);
+        if(dist < b.r + HIT_RADIUS_BONUS){
+          registerHit(b, side, fx, fy);
+        }
+      }
+    });
+  }
+
+  function registerHit(ball, side, fx, fy){
+    ball.hit = true;
+    ball.alive = false;
+    ball.deadAt = performance.now();
+    hits++;
+    score += 10;
+    updateHud();
+    playSuccessSound();
+    spawnSuccessBurst(ball.xNorm*canvas.width, ball.yNorm*canvas.height, fx, fy);
+    const label = Math.random() < 0.5 ? 'ถูกต้อง!' : 'Excellent!';
+    spawnPopup(ball.xNorm*canvas.width, ball.yNorm*canvas.height, label, 'success');
+  }
+
+  function registerMiss(ball){
+    ball.alive = false;
+    ball.deadAt = performance.now();
+    ball.missShake = true;
+    misses++;
+    score = Math.max(0, score - 5);
+    updateHud();
+    playErrorSound();
+    spawnMissEffect(ball.xNorm*canvas.width, ball.yNorm*canvas.height);
+    spawnPopup(ball.xNorm*canvas.width, ball.yNorm*canvas.height, 'ลองใหม่อีกครั้ง', 'error');
+  }
+
+  /* ============================================================
+     PARTICLES & EFFECTS
+  ============================================================= */
+  function spawnSuccessBurst(bx, by, fx, fy){
+    // radiating light lines
+    for(let i=0;i<10;i++){
+      const ang = (Math.PI*2*i)/10 + Math.random()*0.3;
+      particles.push({
+        type:'line', x:bx, y:by, ang, len:0, maxLen: 60+Math.random()*40,
+        life:0, maxLife: 420, color: 'rgba(184,255,77,%a%)'
+      });
+    }
+    // sparkles
+    for(let i=0;i<18;i++){
+      const ang = Math.random()*Math.PI*2;
+      const speed = 1.2 + Math.random()*3.2;
+      particles.push({
+        type:'sparkle', x:bx, y:by,
+        vx: Math.cos(ang)*speed, vy: Math.sin(ang)*speed - 1,
+        life:0, maxLife: 650+Math.random()*300, size: 2+Math.random()*3
+      });
+    }
+    // confetti
+    const confettiColors = ['#B8FF4D','#FF7A29','#3DDBFF','#F4FBF0','#FF3B4E'];
+    for(let i=0;i<16;i++){
+      const ang = -Math.PI/2 + (Math.random()-0.5)*1.6;
+      const speed = 2 + Math.random()*3.5;
+      particles.push({
+        type:'confetti', x:bx, y:by,
+        vx: Math.cos(ang)*speed, vy: Math.sin(ang)*speed,
+        rot: Math.random()*Math.PI*2, vr: (Math.random()-0.5)*0.35,
+        life:0, maxLife: 900+Math.random()*400,
+        color: confettiColors[i % confettiColors.length],
+        w: 6+Math.random()*4, h: 3+Math.random()*3
+      });
+    }
+    // connective line foot -> ball (green)
+    particles.push({
+      type:'connect', x1:fx, y1:fy, x2:bx, y2:by,
+      life:0, maxLife: 260, color:'184,255,77'
+    });
+  }
+
+  function spawnMissEffect(bx, by){
+    particles.push({
+      type:'shake', x:bx, y:by, life:0, maxLife: 380
+    });
+  }
+
+  function spawnPopup(x, y, text, kind){
+    popups.push({ x, y, text, kind, life:0, maxLife: 1100, vy:-0.55 });
+  }
+
+  function updateParticles(dt){
+    dt = Math.min(dt, 48);
+    for(const p of particles){
+      p.life += dt;
+      if(p.type === 'sparkle' || p.type === 'confetti'){
+        p.x += p.vx * (dt/16);
+        p.y += p.vy * (dt/16);
+        p.vy += 0.05 * (dt/16); // gravity
+        if(p.type === 'confetti') p.rot += p.vr * (dt/16);
+      } else if(p.type === 'line'){
+        p.len = Math.min(p.maxLen, p.len + p.maxLen*(dt/p.maxLife)*1.6);
+      }
+    }
+    particles = particles.filter(p => p.life < p.maxLife);
+  }
+
+  function updatePopups(dt){
+    dt = Math.min(dt, 48);
+    for(const p of popups){
+      p.life += dt;
+      p.y += p.vy * (dt/16);
+    }
+    popups = popups.filter(p => p.life < p.maxLife);
+  }
+
+  /* ============================================================
+     RENDER
+  ============================================================= */
+  function render(ts){
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0,0,w,h);
+
+    drawWaistLine(w,h);
+    drawBalls(ts, w, h);
+    drawParticles();
+    drawFeet(ts, w, h);
+    drawPopups();
+  }
+
+  function drawWaistLine(w,h){
+    if(waistY === null) return;
+    const y = waistY * h;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(184,255,77,0.14)';
+    ctx.setLineDash([10,10]);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0,y); ctx.lineTo(w,y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawBalls(ts, w, h){
+    for(const b of balls){
+      const age = ts - b.spawnedAt;
+      const lifeRatio = Math.min(1, age / b.life);
+      let alpha = 1;
+      if(!b.alive){
+        const fadeAge = ts - (b.deadAt||ts);
+        alpha = Math.max(0, 1 - fadeAge/400);
+        if(alpha <= 0) continue;
+      } else if(lifeRatio > 0.7){
+        alpha = 1 - (lifeRatio-0.7)/0.3 * 0.35; // gentle warn fade near expiry
+      }
+
+      let cx = b.xNorm * w;
+      let cy = b.yNorm * h + Math.sin(ts/260 + b.driftPhase)*4;
+      let r = b.r;
+
+      if(b.missShake && !b.alive){
+        const fadeAge = ts - (b.deadAt||ts);
+        cx += Math.sin(fadeAge/18) * 6 * Math.max(0,1-fadeAge/400);
+      }
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      const glowColor = b.hit ? '184,255,77' : (b.missShake ? '255,59,78' : '255,122,41');
+      ctx.shadowColor = `rgba(${glowColor},0.85)`;
+      ctx.shadowBlur = 26;
+
+      const grad = ctx.createRadialGradient(cx-r*0.3, cy-r*0.3, r*0.1, cx, cy, r);
+      if(b.missShake && !b.alive){
+        grad.addColorStop(0, '#FF9AA6');
+        grad.addColorStop(1, '#B3212F');
+      } else {
+        grad.addColorStop(0, '#FFD8A8');
+        grad.addColorStop(0.55, '#FF7A29');
+        grad.addColorStop(1, '#C44E0C');
+      }
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI*2);
+      ctx.fill();
+
+      // pentagon pattern hint (futsal ball feel)
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+      ctx.lineWidth = Math.max(1.5, r*0.05);
+      ctx.beginPath();
+      for(let i=0;i<5;i++){
+        const a = -Math.PI/2 + i*(Math.PI*2/5);
+        const px = cx + Math.cos(a)*r*0.42;
+        const py = cy + Math.sin(a)*r*0.42;
+        if(i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+
+      ctx.restore();
+    }
+  }
+
+  function drawParticles(){
+    for(const p of particles){
+      const t = p.life / p.maxLife;
+      ctx.save();
+      if(p.type === 'line'){
+        const alpha = (1-t) * 0.9;
+        ctx.strokeStyle = p.color.replace('%a%', alpha.toFixed(2));
+        ctx.lineWidth = 3 * (1-t) + 1;
+        ctx.shadowColor = 'rgba(184,255,77,0.8)';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x + Math.cos(p.ang)*p.len, p.y + Math.sin(p.ang)*p.len);
+        ctx.stroke();
+      } else if(p.type === 'sparkle'){
+        const alpha = 1-t;
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = '#F4FBF0';
+        ctx.shadowColor = 'rgba(184,255,77,0.9)';
+        ctx.shadowBlur = 8;
+        drawStar(p.x, p.y, p.size*1.6, p.size*0.6, 4);
+      } else if(p.type === 'confetti'){
+        const alpha = 1-t;
+        ctx.globalAlpha = alpha;
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h);
+      } else if(p.type === 'connect'){
+        const alpha = (1-t)*0.9;
+        ctx.strokeStyle = `rgba(${p.color},${alpha})`;
+        ctx.lineWidth = 2.5;
+        ctx.shadowColor = `rgba(${p.color},0.8)`;
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.moveTo(p.x1,p.y1);
+        ctx.lineTo(p.x2,p.y2);
+        ctx.stroke();
+      } else if(p.type === 'shake'){
+        const alpha = (1-t)*0.5;
+        ctx.strokeStyle = `rgba(255,59,78,${alpha})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 30 + t*20, 0, Math.PI*2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawStar(cx, cy, outerR, innerR, points){
+    ctx.beginPath();
+    for(let i=0;i<points*2;i++){
+      const r = (i%2===0) ? outerR : innerR;
+      const a = (Math.PI/points)*i - Math.PI/2;
+      const x = cx + Math.cos(a)*r;
+      const y = cy + Math.sin(a)*r;
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // "shoe stripe" foot indicator — a glowing capsule with racing stripes,
+  // aligned to the heel→toe direction, marking the inner-foot strike zone.
+  function drawFeet(ts, w, h){
+    ['left','right'].forEach(side=>{
+      const f = feet[side];
+      if(f.x === null) return;
+      const cx = f.x*w, cy = f.y*h;
+      const color = side === 'left' ? '61,219,255' : '255,122,41';
+
+      // fading trail
+      ctx.save();
+      for(let i=1;i<f.trail.length;i++){
+        const a = f.trail[i-1], b = f.trail[i];
+        const alpha = (i / f.trail.length) * 0.55;
+        ctx.strokeStyle = `rgba(${color},${alpha})`;
+        ctx.lineWidth = 5 * (i/f.trail.length);
+        ctx.shadowColor = `rgba(${color},0.7)`;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.moveTo(a.x*w, a.y*h);
+        ctx.lineTo(b.x*w, b.y*h);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // shoe stripe capsule
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(f.ang || 0);
+      const pulse = 1 + Math.sin(ts/220)*0.06;
+      const len = 78*pulse, wid = 34*pulse;
+
+      ctx.shadowColor = `rgba(${color},0.9)`;
+      ctx.shadowBlur = 20;
+      ctx.fillStyle = `rgba(${color},0.22)`;
+      roundRectPath(-len/2, -wid/2, len, wid, wid/2);
+      ctx.fill();
+
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = `rgba(${color},0.95)`;
+      ctx.lineWidth = 2;
+      roundRectPath(-len/2, -wid/2, len, wid, wid/2);
+      ctx.stroke();
+
+      // racing stripes
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = 3.2;
+      [-0.16,0,0.16].forEach(off=>{
+        ctx.beginPath();
+        ctx.moveTo(-len*0.3, off*wid*2.2);
+        ctx.lineTo(len*0.3, off*wid*2.2);
+        ctx.stroke();
+      });
+      ctx.restore();
+
+      // ankle detection ring — radius matches the real hit-detection zone
+      // (drawn large and bright so it stays readable when the player stands far back)
+      ctx.save();
+      const ringR = HIT_RADIUS_BONUS + Math.sin(ts/200)*4;
+      ctx.strokeStyle = `rgba(${color},0.85)`;
+      ctx.lineWidth = 3.5;
+      ctx.shadowColor = `rgba(${color},0.95)`;
+      ctx.shadowBlur = 22;
+      ctx.beginPath();
+      ctx.arc(cx, cy, ringR, 0, Math.PI*2);
+      ctx.stroke();
+
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4,7]);
+      ctx.globalAlpha = 0.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, ringR * 1.3, 0, Math.PI*2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    });
+  }
+
+  function roundRectPath(x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+
+  // Popups are drawn "counter-mirrored" so Thai/English text reads correctly
+  // even though the whole canvas sits inside a scaleX(-1) mirrored container.
+  function drawPopups(){
+    for(const p of popups){
+      const t = p.life / p.maxLife;
+      const alpha = t < 0.15 ? t/0.15 : (1 - Math.max(0,(t-0.6)/0.4));
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+      ctx.translate(p.x, p.y);
+      ctx.scale(-1, 1); // flip back so text isn't mirrored/backwards
+      ctx.font = "700 26px 'Kanit', sans-serif";
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const color = p.kind === 'success' ? '#B8FF4D' : '#FF3B4E';
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = color;
+      ctx.fillText(p.text, 0, 0);
+      ctx.restore();
+    }
+  }
+
+  /* ============================================================
+     HUD TEXT UPDATE
+  ============================================================= */
+  function updateHud(){
+    scoreVal.textContent = score;
+    timerVal.textContent = timeLeft;
+    timerVal.classList.toggle('warn', timeLeft <= 10);
+
+    const total = hits + misses;
+    const acc = total > 0 ? Math.round((hits/total)*100) : 0;
+    accVal.textContent = acc + '%';
+
+    let starCount = 0;
+    if(total > 0){
+      if(acc >= 90) starCount = 3;
+      else if(acc >= 70) starCount = 2;
+      else if(acc >= 50) starCount = 1;
+    }
+    const stars = '★★★'.slice(0,starCount) + '☆☆☆'.slice(0, 3-starCount);
+    starsVal.textContent = stars;
+
+    if(total === 2){ toast.style.display = 'none'; }
+  }
+
+  /* ============================================================
+     END GAME
+  ============================================================= */
+  function endGame(){
+    gameState = 'ended';
+    clearInterval(timerIntervalId);
+    if(camera){ try{ camera.stop(); }catch(e){} }
+    if(video.srcObject){
+      video.srcObject.getTracks().forEach(t=>t.stop());
+    }
+
+    const total = hits + misses;
+    const acc = total > 0 ? Math.round((hits/total)*100) : 0;
+    let starCount = 0;
+    if(total > 0){
+      if(acc >= 90) starCount = 3;
+      else if(acc >= 70) starCount = 2;
+      else if(acc >= 50) starCount = 1;
+    }
+    const stars = '★★★'.slice(0,starCount) + '☆☆☆'.slice(0, 3-starCount);
+
+    document.getElementById('finalScore').textContent = score;
+    document.getElementById('finalStars').textContent = stars;
+    document.getElementById('finalHits').textContent = hits;
+    document.getElementById('finalMiss').textContent = misses;
+    document.getElementById('finalAcc').textContent = acc + '%';
+
+    const nameInput = document.getElementById('playerName');
+    const playerName = nameInput.value.trim() || 'ผู้เล่น';
+    const record = {
+      timestamp: new Date().toISOString(),
+      name: playerName,
+      score: score,
+      hits: hits,
+      misses: misses,
+      accuracy: acc,
+      difficulty: currentDifficulty
+    };
+    submitPlayRecord(record).then(()=>{ renderLeaderboardPreview(); });
+
+    gameScreen.classList.remove('active');
+    endScreen.classList.add('active');
+  }
+
+  document.getElementById('backBtn').addEventListener('click', ()=>{
+    endScreen.classList.remove('active');
+    startScreen.style.display = 'flex';
+    renderLeaderboardPreview();
+  });
+  document.getElementById('retryBtn').addEventListener('click', ()=>{
+    endScreen.classList.remove('active');
+    startFlow();
+  });
+
+  window.addEventListener('resize', ()=>{ if(video.videoWidth) syncCanvasSize(); });
+
+})();
+</script>
+</body>
+</html>
